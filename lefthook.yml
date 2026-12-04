@@ -5,7 +5,7 @@ pre-commit:
       glob: "*.{js}"
       exclude:
         - "*.test.js"
-      run: npx jest --findRelatedTests {staged_files}
+      run: npm test -- --coverage=false --findRelatedTests {staged_files}
 
     - name: lint & format
       glob: "*.{js,mjs,cjs,json,css,html}"

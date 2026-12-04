@@ -71,9 +71,7 @@ The project has GitHub Actions configured to run the tests automatically on:
 - Every Pull Request
 - Manually via workflow_dispatch
 
-Tests run on:
-- Node.js 18.x
-- Node.js 20.x
+Tests run on Node.js 26.x (matching `Dockerfile`).
 
 **Workflow location**: `.github/workflows/test.yml`
 
