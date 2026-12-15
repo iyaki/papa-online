@@ -296,6 +296,11 @@ let game;
 // Socket Events
 socket.on('connect', () => {
     console.log('Connected to server with ID:', socket.id);
+    // After a reconnect the socket id is new: re-sync so the turn is ours again.
+    if (game) {
+        game.myPlayerId = socket.id;
+        socket.emit('request_game_sync', { roomCode: game.roomCode });
+    }
 });
 
 socket.on('connect_error', (err) => {
