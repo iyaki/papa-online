@@ -425,8 +425,9 @@ button:active {
 }
 
 .canvas-container {
-    width: 100%;
-    max-width: 100%;
+    /* Cap width by the height limit (3/4 of it) so aspect-ratio always holds;
+       100% width on wide desktops would otherwise break the 600x800 ratio */
+    width: min(100%, calc(75vh * 3 / 4));
     aspect-ratio: 600 / 800;
     /* Portrait aspect ratio */
     max-height: 75vh;
