@@ -8,6 +8,8 @@
     --accent-color: #d35400;
     /* Burnt orange for highlights */
     --font-main: "Patrick Hand", cursive;
+    /* Max width of the game board: height cap (75vh) times the 3/4 board ratio */
+    --board-max-width: min(100%, calc(75vh * 3 / 4));
 }
 
 * {
@@ -364,7 +366,7 @@ button:active {
 
 /* Game Screen */
 #game-info {
-    width: 100%;
+    width: var(--board-max-width);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -425,9 +427,9 @@ button:active {
 }
 
 .canvas-container {
-    /* Cap width by the height limit (3/4 of it) so aspect-ratio always holds;
-       100% width on wide desktops would otherwise break the 600x800 ratio */
-    width: min(100%, calc(75vh * 3 / 4));
+    /* Cap width so aspect-ratio always holds; 100% width on wide desktops
+       would otherwise break the 600x800 ratio */
+    width: var(--board-max-width);
     aspect-ratio: 600 / 800;
     /* Portrait aspect ratio */
     max-height: 75vh;
