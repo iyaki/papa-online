@@ -145,7 +145,7 @@ All entities are plain JS objects living in module-level maps in `server/server.
 
 ### Persistence Notes
 
-Everything server-side is in-memory: `rooms` and `playerSessions` are plain objects, and cleanup timers are `setTimeout` handles. A server restart loses all rooms, sessions, and pending cleanup timers; clients keep only their `localStorage` keys (token, username, stats), so a restart silently invalidates every `my_games_list` entry until rooms are recreated. There is no SQL schema, no indexes, no constraints beyond `rooms` being keyed by `roomCode` and last-write-wins on every field.
+Everything server-side is in-memory: `rooms` and `playerSessions` are plain objects, and cleanup timers are `setTimeout` handles. A server restart loses all rooms, sessions, and pending cleanup timers; clients keep only their `localStorage` keys (token, username, stats), so a restart silently invalidates every `my_games_list` entry until rooms are recreated. There is no SQL schema, no indexes, no constraints beyond `rooms` being keyed by `roomCode` and last-write-wins on every field. Since [game-state persistence](./game-state-persistence.md) a graceful restart (SIGTERM/SIGINT) restores rooms, sessions and cleanup timers from a JSON snapshot; crashes still lose them.
 
 ## Workflows
 

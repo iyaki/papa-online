@@ -4,8 +4,15 @@
  * These tests use the actual server and test real Socket.IO communication
  */
 
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const http = require('node:http');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+
 const { io: Client } = require('socket.io-client');
-const { server, io, rooms } = require('./server');
+const { server, io, rooms, playerSessions, saveState, loadState } = require('./server');
 
 describe('Papa Online Server - Integration Tests', () => {
     let clientSocket1, clientSocket2;
@@ -496,6 +503,125 @@ describe('Papa Online Server - Integration Tests', () => {
         test('GET /v/<version>/unknown.js returns 404', async () => {
             const res = await fetch(`http://localhost:${httpServerAddr.port}/v/testsha/nope.js`);
             expect(res.status).toBe(404);
+        });
+    });
+
+    describe('state persistence', () => {
+        test('saveState then loadState restores rooms and sessions in place and consumes the file', () => {
+            const file = path.join(os.tmpdir(), 'papa-state-roundtrip.json');
+            rooms.ZZZ999 = {
+                players: [{ id: 's1', username: 'P1', token: 't1' }],
+                numbers: [],
+                lines: [],
+                currentNumber: 3,
+                currentTurn: 's1',
+                lastActivity: Date.now(), // recent, or scheduleCleanup deletes it on load
+            };
+            playerSessions.t1 = { username: 'P1', rooms: ['ZZZ999'] };
+            saveState(file);
+            delete rooms.ZZZ999;
+            delete playerSessions.t1;
+
+            loadState(file);
+
+            expect(rooms.ZZZ999.currentNumber).toBe(3);
+            expect(rooms.ZZZ999.players[0].token).toBe('t1');
+            expect(playerSessions.t1.rooms).toEqual(['ZZZ999']);
+            expect(fs.existsSync(file)).toBe(false);
+            delete playerSessions.t1;
+        });
+
+        test('loadState ignores a missing or unreadable state file', () => {
+            const file = path.join(os.tmpdir(), 'papa-state-unreadable.json');
+            loadState(file);
+            fs.writeFileSync(file, '{not json');
+
+            expect(() => loadState(file)).not.toThrow();
+            expect(rooms).toEqual({});
+            expect(fs.existsSync(file)).toBe(false);
+        });
+
+        test('games survive a SIGTERM restart', async () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'papa-state-'));
+            const stateFile = path.join(dir, 'state.json');
+            const port = await new Promise((resolve) => {
+                const probe = net.createServer();
+                probe.listen(0, () => {
+                    const { port: free } = probe.address();
+                    probe.close(() => resolve(free));
+                });
+            });
+            const boot = () =>
+                spawn(process.execPath, ['server.js'], {
+                    cwd: __dirname,
+                    env: { ...process.env, PORT: String(port), STATE_FILE: stateFile },
+                    stdio: 'inherit',
+                });
+            const waitUp = () =>
+                new Promise((resolve, reject) => {
+                    const attempt = (tries) =>
+                        http
+                            .get(`http://localhost:${port}/api/version`, (res) => {
+                                res.resume();
+                                resolve();
+                            })
+                            .on('error', () =>
+                                tries > 50
+                                    ? reject(new Error('server did not start'))
+                                    : setTimeout(() => attempt(tries + 1), 100),
+                            );
+                    attempt(0);
+                });
+            const stopped = (child) => new Promise((resolve) => child.on('exit', resolve));
+
+            // First life: create a game, then stop the process the way Docker does.
+            let child = boot();
+            await waitUp();
+            const first = Client(`http://localhost:${port}`, { auth: { token: 'restart-token' } });
+            const roomCode = await new Promise((resolve) => {
+                first.on('connect', () =>
+                    first.emit('create_room', { username: 'P1', pointCount: 10 }),
+                );
+                first.on('room_created', ({ roomCode }) => resolve(roomCode));
+            });
+            first.close();
+            const firstExit = stopped(child);
+            child.kill('SIGTERM');
+            expect(await firstExit).toBe(0);
+            const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+            expect(saved.rooms[roomCode].players[0].token).toBe('restart-token');
+
+            // Second life: same token re-attaches and can still move.
+            child = boot();
+            try {
+                await waitUp();
+                const second = Client(`http://localhost:${port}`, {
+                    auth: { token: 'restart-token' },
+                    autoConnect: false,
+                });
+                const games = await new Promise((resolve) => {
+                    second.on('my_games_list', resolve);
+                    second.connect();
+                });
+                expect(games.map((g) => g.roomCode)).toEqual([roomCode]);
+                const move = await new Promise((resolve) => {
+                    second.on('move_made', resolve);
+                    second.emit('submit_move', {
+                        roomCode,
+                        line: [
+                            [0, 0],
+                            [1, 1],
+                        ],
+                    });
+                });
+                expect(move.nextNumber).toBe(2);
+                second.close();
+            } finally {
+                const secondExit = stopped(child);
+                child.kill('SIGTERM');
+                await secondExit;
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
         });
     });
 });

@@ -116,7 +116,7 @@ papa-online/
 
 ### Persistence Notes
 
-Everything server-side is in-memory: `const rooms = {}` (server.js:19) and `const playerSessions = {}` (server.js:54, with the code comment "In a real app, this would be in a DB/Redis."). Both are lost on server restart; a reconnecting player after a restart has no session and is treated as new. There is no SQL schema, no indexes, no constraints. Only the client's `localStorage` keys survive restarts and page reloads.
+Everything server-side is in-memory: `const rooms = {}` (server.js:19) and `const playerSessions = {}` (server.js:54, with the code comment "In a real app, this would be in a DB/Redis."). Both are lost on server restart; a reconnecting player after a restart has no session and is treated as new. There is no SQL schema, no indexes, no constraints. Only the client's `localStorage` keys survive restarts and page reloads. Since [game-state persistence](./game-state-persistence.md) a graceful restart (SIGTERM/SIGINT) restores both from a JSON snapshot; crashes still lose them.
 
 ## Workflows
 

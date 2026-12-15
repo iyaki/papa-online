@@ -74,6 +74,11 @@ docker-compose up -d --build
 ```
 
 Then confirm the rollout — see "🔖 Verifying the Deployed Version".
+In-progress games survive a graceful restart: on `SIGTERM`/`SIGINT` the server writes
+`rooms` and `playerSessions` to `data/state.json` on the `./data` bind mount, and the
+next boot restores them (open tabs reconnect and resume within a few seconds). A crash,
+OOM kill or `docker kill` loses them, exactly as before. Keep the `volumes` entry in
+`docker-compose.yml` intact — without it the snapshot dies with the container.
 
 ## 🔖 Verifying the Deployed Version
 

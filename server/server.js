@@ -598,7 +598,42 @@ io.on('connection', (socket) => {
     });
 });
 
+// State persistence (PoC): a JSON snapshot written on graceful shutdown and restored on
+// the next boot. Opt-in via STATE_FILE (docker-compose points it at a bind mount).
+const STATE_FILE = process.env.STATE_FILE || null;
+
+function saveState(file = STATE_FILE) {
+    if (!file) return;
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify({ rooms, playerSessions }));
+    fs.renameSync(`${file}.tmp`, file);
+}
+
+function loadState(file = STATE_FILE) {
+    if (!file || !fs.existsSync(file)) return;
+    try {
+        const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+        // rooms/playerSessions are exported by reference: fill them, never reassign.
+        Object.assign(rooms, saved.rooms);
+        Object.assign(playerSessions, saved.playerSessions);
+        Object.keys(rooms).forEach(scheduleCleanup);
+        console.log(`Restored ${Object.keys(rooms).length} rooms from ${file}`);
+    } catch (err) {
+        console.error(`Ignoring unreadable state file ${file}: ${err.message}`);
+    }
+    // Consume it: the file only ever holds what the previous graceful shutdown saved,
+    // so a crash-restart starts clean instead of resurrecting abandoned rooms.
+    fs.rmSync(file);
+}
+
 if (require.main === module) {
+    loadState();
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+        process.on(signal, () => {
+            saveState();
+            process.exit(0);
+        });
+    }
+
     const PORT = process.env.PORT || 3000;
     server.listen(PORT, () => {
         console.log(`Server running on http://localhost:${PORT}`);
@@ -610,6 +645,8 @@ module.exports = {
     io,
     rooms,
     playerSessions,
+    saveState,
+    loadState,
     generateNumbers,
     checkOverlap,
     getVersionInfo,
