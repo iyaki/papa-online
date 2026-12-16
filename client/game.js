@@ -22,39 +22,20 @@ export class Game {
         this.rematchRequestedBy = null;
 
         // Bind methods
-        this.handleMouseDown = this.handleMouseDown.bind(this);
-        this.handleMouseMove = this.handleMouseMove.bind(this);
-        this.handleMouseUp = this.handleMouseUp.bind(this);
+        this.handlePointerDown = this.handlePointerDown.bind(this);
+        this.handlePointerMove = this.handlePointerMove.bind(this);
+        this.handlePointerUp = this.handlePointerUp.bind(this);
+        this.handlePointerCancel = this.handlePointerCancel.bind(this);
         this.resizeCanvas = this.resizeCanvas.bind(this);
 
-        // Event Listeners
-        this.canvas.addEventListener('mousedown', this.handleMouseDown);
-        this.canvas.addEventListener('mousemove', this.handleMouseMove);
-        window.addEventListener('mouseup', this.handleMouseUp);
+        // Event Listeners: Pointer Events cover mouse, touch and pen. A started
+        // stroke captures its pointer, so move/up/cancel keep arriving here even
+        // when the pointer leaves the canvas.
+        this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+        this.canvas.addEventListener('pointermove', this.handlePointerMove);
+        this.canvas.addEventListener('pointerup', this.handlePointerUp);
+        this.canvas.addEventListener('pointercancel', this.handlePointerCancel);
         window.addEventListener('resize', this.resizeCanvas);
-
-        // Touch support
-        this.canvas.addEventListener(
-            'touchstart',
-            (e) => {
-                e.preventDefault();
-                const touch = e.touches[0];
-                this.handleMouseDown({ clientX: touch.clientX, clientY: touch.clientY });
-            },
-            { passive: false },
-        );
-        this.canvas.addEventListener(
-            'touchmove',
-            (e) => {
-                e.preventDefault();
-                const touch = e.touches[0];
-                this.handleMouseMove({ clientX: touch.clientX, clientY: touch.clientY });
-            },
-            { passive: false },
-        );
-        window.addEventListener('touchend', (e) => {
-            this.handleMouseUp();
-        });
 
         // Socket Listeners
         this.socket.on('move_made', ({ line, nextNumber, currentTurn }) => {
@@ -106,6 +87,14 @@ export class Game {
         }
 
         document.getElementById('next-number-display').innerText = this.currentNumber + 1;
+
+        // The canvas is the only place the game state lives visually, so give
+        // assistive technology the same facts as the status bar.
+        const turn = this.isMyTurn ? 'Tu turno' : 'Turno del oponente';
+        this.canvas.setAttribute(
+            'aria-label',
+            `Tablero de juego. Siguiente número: ${this.currentNumber + 1}. ${turn}. Se juega arrastrando con el puntero.`,
+        );
     }
 
     resizeCanvas() {
@@ -115,7 +104,7 @@ export class Game {
         this.draw();
     }
 
-    getMousePos(e) {
+    getPointerPos(e) {
         const rect = this.canvas.getBoundingClientRect();
         const scaleX = this.canvas.width / rect.width;
         const scaleY = this.canvas.height / rect.height;
@@ -125,22 +114,24 @@ export class Game {
         };
     }
 
-    handleMouseDown(e) {
+    handlePointerDown(e) {
+        if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
         if (!this.isMyTurn || this.isGameOver || this.numbers.length === 0) return;
 
-        const pos = this.getMousePos(e);
+        const pos = this.getPointerPos(e);
 
         const targetNum = this.numbers.find((n) => n.value === this.currentNumber);
         if (targetNum && this.isNear(pos, targetNum)) {
             // Start a new path
             this.currentLine = [{ x: targetNum.x, y: targetNum.y }];
+            this.canvas.setPointerCapture(e.pointerId);
         }
     }
 
-    handleMouseMove(e) {
-        if (!this.currentLine || this.isGameOver) return;
+    handlePointerMove(e) {
+        if (!e.isPrimary || !this.currentLine || this.isGameOver) return;
 
-        const pos = this.getMousePos(e);
+        const pos = this.getPointerPos(e);
 
         // Add point to path (throttle distance to avoid too many points)
         const lastPoint = this.currentLine[this.currentLine.length - 1];
@@ -151,13 +142,9 @@ export class Game {
             this.currentLine.push(pos);
 
             // Check for collisions with the NEW segment
-            if (this.checkCollisions(this.currentLine)) {
-                this.socket.emit('game_over', {
-                    roomCode: this.roomCode,
-                    reason: 'Cruzó una línea',
-                    lastLine: this.currentLine,
-                });
-                this.gameOver('¡Cruzaste una línea! Perdiste.');
+            const hit = this.checkCollisions(this.currentLine);
+            if (hit) {
+                this.crash(hit);
                 return;
             }
 
@@ -178,13 +165,9 @@ export class Game {
         // Snap to center
         this.currentLine.push({ x: nextNum.x, y: nextNum.y });
 
-        if (this.checkCollisions(this.currentLine)) {
-            this.socket.emit('game_over', {
-                roomCode: this.roomCode,
-                reason: 'Cruzó una línea',
-                lastLine: this.currentLine,
-            });
-            this.gameOver('¡Cruzaste una línea! Perdiste.');
+        const hit = this.checkCollisions(this.currentLine);
+        if (hit) {
+            this.crash(hit);
             return;
         }
 
@@ -198,8 +181,31 @@ export class Game {
         this.draw();
     }
 
-    handleMouseUp() {
-        if (!this.currentLine || this.isGameOver) return;
+    // The one place a losing stroke is reported: tells the server why, and ends
+    // the game locally without waiting for the echo.
+    crash(hit) {
+        const reason =
+            hit.type === 'number'
+                ? `Tocaste el número ${hit.value}, que no era el siguiente.`
+                : 'Cruzaste una línea.';
+        this.socket.emit('game_over', {
+            roomCode: this.roomCode,
+            reason,
+            lastLine: this.currentLine,
+        });
+        this.gameOver(`¡Perdiste! ${reason}`);
+    }
+
+    // The system took the pointer (e.g. the browser claimed a touch gesture):
+    // drop the stroke without reporting anything.
+    handlePointerCancel() {
+        if (!this.currentLine) return;
+        this.currentLine = null;
+        this.draw();
+    }
+
+    handlePointerUp(e) {
+        if (!e.isPrimary || !this.currentLine || this.isGameOver) return;
 
         const lastPoint = this.currentLine[this.currentLine.length - 1];
         const nextNum = this.numbers.find((n) => n.value === this.currentNumber + 1);
@@ -218,6 +224,8 @@ export class Game {
         return dist < 20;
     }
 
+    // Returns null for a clean path, or the first collision found:
+    // { type: 'line' } or { type: 'number', value } (the forbidden number touched).
     checkCollisions(path) {
         // Define Safe Zone around the starting number
         const startNum = this.numbers.find((n) => n.value === this.currentNumber);
@@ -226,7 +234,7 @@ export class Game {
         // Check against all existing lines
         for (const existingPath of this.lines) {
             if (doPolylineIntersection(path, existingPath, safeZone)) {
-                return true;
+                return { type: 'line' };
             }
         }
 
@@ -238,18 +246,20 @@ export class Game {
             for (let i = 0; i < lastIdx - 2; i++) {
                 // Self-intersection usually happens far from start, but we can pass safeZone too just in case
                 if (doPolylineIntersection([path[i], path[i + 1]], [p3, p4], safeZone)) {
-                    return true;
+                    return { type: 'line' };
                 }
             }
         }
 
         // Check for Number Collisions (Rule 2)
-        if (this.checkNumberCollisions(path)) {
-            return true;
+        const touched = this.checkNumberCollisions(path);
+        if (touched) {
+            return { type: 'number', value: touched.value };
         }
-        return false;
+        return null;
     }
 
+    // Returns the forbidden number the head of the path touches, or null.
     checkNumberCollisions(path) {
         // Check if the HEAD of the path touches any forbidden number
         const head = path[path.length - 1];
@@ -264,10 +274,10 @@ export class Game {
             }
 
             if (this.isNear(head, num)) {
-                return true; // Crashed into a forbidden number
+                return num; // Crashed into a forbidden number
             }
         }
-        return false;
+        return null;
     }
 
     gameOver(reason) {

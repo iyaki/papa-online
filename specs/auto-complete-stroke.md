@@ -22,12 +22,14 @@ on the number.
   requiring the pointer button/finger to be released.
 - Auto-completion applies the same rules as a release on the number: endpoint
   snaps to the number's center, final collision check runs, and the move is
-  either submitted or the player loses with "Cruzó una línea".
+  either submitted or the player loses (reason: crossed line or forbidden
+  number touched, as in `specs/critical-ux-fixes.md` W6).
 - Input events that arrive after auto-completion (further movement, the
   eventual release) are inert.
 - Releasing before ever reaching the target number still discards the stroke
   (unchanged behaviour).
-- Mouse and touch share the behaviour (both route through the same handlers).
+- Mouse, touch and pen share the behaviour (all route through the same
+  Pointer Events handlers).
 
 ### Non-Goals
 
@@ -65,9 +67,9 @@ papa-online/
 
 ```
    pointer / touch
-        │  mousedown on start number → currentLine = [start]
+        │  pointerdown on start number → currentLine = [start]
         ▼
- handleMouseMove (per new point, dist > 5 px)
+ handlePointerMove (per new point, dist > 5 px)
         │
         ├─ checkCollisions hit ──────────────► game_over (unchanged)
         │
@@ -81,12 +83,12 @@ papa-online/
         │
         └─ otherwise → draw() preview (unchanged)
 
- handleMouseUp
+ handlePointerUp
         ├─ head within 20 px of target → finishStroke()   (delegates, unchanged
         │                                                  observable behaviour)
         └─ otherwise → discard stroke (unchanged)
 
- events after finishStroke(): handleMouseMove/handleMouseUp early-return
+ events after finishStroke(): handlePointerMove/handlePointerUp early-return
  (currentLine is null)
 ```
 
@@ -124,7 +126,7 @@ spec.
 ### W1 — Auto-complete on reaching the target (new happy path)
 
 1. The player whose turn it is starts a stroke on number `currentNumber`
-   (`handleMouseDown`, 20 px snap) — unchanged.
+   (`handlePointerDown`, 20 px snap) — unchanged.
 2. The player drags; each new point (> 5 px from the previous) is appended and
    `checkCollisions` runs — unchanged. On a hit, `game_over` is emitted
    (unchanged).
@@ -132,19 +134,19 @@ spec.
    number `currentNumber + 1`, the client runs `finishStroke()`:
    - appends the snapped endpoint `{ x: target.x, y: target.y }`,
    - runs the final `checkCollisions`;
-     - hit → emits `game_over { roomCode, reason: "Cruzó una línea",
-       lastLine }` and marks the player lost locally (identical to the
-       release-on-target crash path),
+     - hit → emits `game_over { roomCode, reason, lastLine }` (reason per
+       `specs/critical-ux-fixes.md` W6) and marks the player lost locally
+       (identical to the release-on-target crash path),
      - clean → emits `submit_move { roomCode, line }`, sets
        `currentLine = null`, `isMyTurn = false`, redraws.
-4. Subsequent `mousemove`/`touchmove` and the eventual `mouseup`/`touchend`
-   early-return (`currentLine` is `null`). The `move_made` broadcast then
+4. Subsequent `pointermove` and the eventual `pointerup` early-return
+   (`currentLine` is `null`). The `move_made` broadcast then
    applies the move on all clients as in W1 of the turn-based-gameplay spec.
 
 ### W2 — Release before reaching the target (unchanged failure path)
 
 The stroke head never gets within 20 px of number `currentNumber + 1`. On
-release, `handleMouseUp` finds the head away from the target and discards the
+release, `handlePointerUp` finds the head away from the target and discards the
 stroke (`currentLine = null`, redraw, nothing emitted). This is the pre-change
 behaviour for the non-overshoot case and it is preserved.
 
@@ -242,8 +244,8 @@ None added. Canvas 2D and pointer/touch events remain platform APIs.
 - The submitted line for an auto-completed move is indistinguishable from a
   release-on-target line; the server and the receiving client need no
   changes.
-- Touch input inherits the behaviour through the shared `handleMouseMove` /
-  `handleMouseUp` handlers.
+- Touch input inherits the behaviour through the shared `handlePointerMove` /
+  `handlePointerUp` handlers.
 
 ### Future considerations
 

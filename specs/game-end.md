@@ -119,7 +119,7 @@ client/
 ### Losing move (happy path)
 
 1. Player draws a line to the next number; `Game` checks the candidate segment against all existing lines with `collision.js`.
-2. On crossing: client emits `game_over { roomCode, reason: "Cruzó una línea", lastLine: currentLine }` and immediately calls `gameOver("¡Cruzaste una línea! Perdiste.")` — own loss screen shows without waiting for the echo (`client/game.js:156-176`).
+2. On a hit, `Game.crash(hit)` emits `game_over { roomCode, reason, lastLine: currentLine }` and immediately calls `gameOver("¡Perdiste! " + reason)` — own loss screen shows without waiting for the echo. `reason` names the true cause (see `specs/critical-ux-fixes.md` W6): `"Cruzaste una línea."` for a crossed line, `"Tocaste el número N, que no era el siguiente."` for a forbidden number touched.
 3. Server handler: pushes `lastLine` into `room.lines`; finds loser = emitting socket's player token (`'unknown'` fallback), winner = the other player's token (`'unknown'` fallback); sets `room.lastActivity = Date.now()`; logs the result.
 4. Server broadcasts `game_over { reason, loser, winner }` to the room and emits `my_games_update` to each player.
 5. Winner's client receives `game_over`; since `loser !== myToken`, message is `"¡Ganaste! El oponente perdió."`; `gameOver()` detects `Ganaste` and fires confetti.

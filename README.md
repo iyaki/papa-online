@@ -85,6 +85,7 @@ papa-online/
 │   ├── style.css
 │   ├── main.js
 │   ├── game.js
+│   ├── modal-focus.js
 │   └── collision.js
 ├── server/          # Backend (Node.js)
 │   ├── server.js

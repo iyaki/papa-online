@@ -42,6 +42,7 @@ Open Questions / Risks section):
 - [`app-versioning.md`](./app-versioning.md) — deploy version identity (git SHA via Docker build args), `GET /api/version`, server-rendered lobby version line, versioned asset URLs `/v/<version>/…` for cache correctness behind Cloudflare
 - [`seo-aeo-discoverability.md`](./seo-aeo-discoverability.md) — meta description, canonical, WebApplication + FAQPage JSON-LD, robots.txt and sitemap.xml for search/answer-engine discoverability
 - [`pwa-push-notifications.md`](./pwa-push-notifications.md) — installable PWA (manifest + icons), SW-based notifications, optional Web Push with VAPID for absent players
+- [`critical-ux-fixes.md`](./critical-ux-fixes.md) — board keeps its ratio on short viewports, share feedback keeps its icon, joining waits for the server (inline errors), Pointer Events with an accessible board and turn status, focus ring and modal tutorial/game-over dialogs, loss reason names the line or the number, and the collinear false-positive fix in `collision.js`
 - [`game-state-persistence.md`](./game-state-persistence.md) — in-progress games survive a graceful restart (SIGTERM/SIGINT JSON snapshot on a bind mount); client re-syncs on reconnect
 
 When a new spec is complete, add it to this list (the `spec-creator` skill
