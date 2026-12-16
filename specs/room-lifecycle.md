@@ -161,7 +161,7 @@ Everything server-side is in-memory: `rooms` and `playerSessions` are plain obje
 
 ### Second player joins (happy path)
 
-1. Client B clicks `#join-room-btn` with the code; `main.js` emits `join_room { username, roomCode }` and **optimistically** calls `enterGame(roomCode)` before any ack (a failure surfaces later via `error`).
+1. Client B clicks `#join-room-btn` with the code; `main.js` emits `join_room { username, roomCode }` and stays in the lobby until the server answers. `room_joined` calls `enterGame(roomCode)` and clears the code field; a refusal arrives as `error` and is shown inline in `#lobby-error` (the code is kept and focused).
 2. Server finds the room, finds no player with B's token, and sees `players.length < 2`.
 3. Server pushes Player B, registers B's session, `socket.join(roomCode)`.
 4. Server emits `room_joined { roomCode, token }` to B, broadcasts `player_joined { username }` to the room.
@@ -231,8 +231,8 @@ Events on the same connection owned by other specs: `submit_move`, `game_over`, 
 There is no SDK library; `client/main.js` is the integration surface. Patterns:
 
 - **Initialization**: on load, `main.js` reads `localStorage['session_token']`, generating and persisting a UUID if absent, then opens the socket with `auth: { token }`. If the URL contains a room code (shared link), it auto-emits `join_room` with the saved username.
-- **Screen transitions**: `room_created` and `room_joined` both call `enterGame(roomCode)` — hides the lobby, shows `#game-screen`, sets `#room-code-display`. `join_room` is optimistic: the click handler enters the game screen *before* the ack, trusting `error` to correct it.
-- **Error handling**: a single `error` handler `alert()`s `err.message`; no retry, no targeted recovery.
+- **Screen transitions**: `room_created` and `room_joined` both call `enterGame(roomCode)` — hides the lobby, shows `#game-screen`, sets `#room-code-display`. `join_room` is not optimistic: the game screen opens only on `room_joined`.
+- **Error handling**: a single `error` handler shows `err.message` inline in `#lobby-error` (`role="alert"`, `aria-invalid` on `#room-code-input`, focus on the field) while the lobby is visible, and `alert()`s it otherwise; no retry.
 - **List freshness**: `my_games_update` → emit `get_my_games` → re-render from `my_games_list`. Deletion of a list item (surrender) is optimistic; the confirm dialog runs before `leave_room` is emitted.
 - **Expectations**: no batching, no retry, no offline queue. Client persistence is limited to `localStorage` (`session_token`, `username`, `papa_online_stats`). `left_room_success` is emitted by the server but has no client handler — the optimistic UI removal is the only feedback.
 

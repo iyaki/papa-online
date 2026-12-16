@@ -20,7 +20,12 @@ export function doLinesIntersect(p1, p2, p3, p4) {
     const o3 = getOrientation(p3, p4, p1);
     const o4 = getOrientation(p3, p4, p2);
 
-    if (o1 !== o2 && o3 !== o4) return true;
+    // Proper crossing: both segments straddle each other's line. A zero
+    // orientation means "within tolerance of the line", not "on one side", so it
+    // never counts here: with the tolerance, a near-collinear point next to a
+    // clearly off-line one made two disjoint segments on the same line look
+    // like they crossed. Touches and overlaps are handled below.
+    if (o1 !== 0 && o2 !== 0 && o3 !== 0 && o4 !== 0 && o1 !== o2 && o3 !== o4) return true;
 
     // Ignore shared endpoints
     if (

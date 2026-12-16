@@ -24,7 +24,9 @@ visual diagram, and adds a one-line game pitch to the lobby.
 - A first-time player entering the game screen sees a dismissible tutorial
   overlay explaining the drag interaction, auto-complete, safe retry, and the
   losing rules. Dismissing it stores a flag; the overlay never appears again on
-  that browser.
+  that browser. The overlay is a modal dialog (`role="dialog"`,
+  `aria-modal`): focus moves to its title, the rest of the page is inert, and
+  Escape dismisses it like the button (`specs/critical-ux-fixes.md` W5).
 - Returning players (flag present) enter the game screen with no overlay.
 - A first-time player *joining* an existing room mid-flow sees the same overlay
   on their first game — creation is not the only entry path.

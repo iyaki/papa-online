@@ -111,9 +111,11 @@
                 </div>
                 <p style="font-weight: bold; text-align: left; margin: 12px 0 8px;">👥 ¿Te compartieron un código? Unite</p>
                 <div class="join-room-group">
-                    <input type="text" id="room-code-input" placeholder="Código" maxlength="6" class="sketchy-input">
+                    <input type="text" id="room-code-input" placeholder="Código" maxlength="6" class="sketchy-input"
+                        aria-describedby="lobby-error">
 <button type="button" id="join-room-btn" class="primary-btn" data-goatcounter-click="join-room">Unirse</button>
                 </div>
+                <p id="lobby-error" class="hidden" role="alert"></p>
 <button type="button" id="stats-btn" class="secondary-btn" style="margin-top: 10px;">📊 Estadísticas</button>
 <button type="button" id="faq-btn" class="secondary-btn" style="margin-top: 10px;">❓ Ayuda / Reglas</button>
 
@@ -169,6 +171,7 @@
                                 <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
                             </svg>
                         </button>
+                        <span id="share-feedback" class="share-feedback" role="status"></span>
                     </div>
 
                     <div style="width: 24px;"></div> <!-- Spacer for balance -->
@@ -176,7 +179,7 @@
 
                 <div class="game-status-bar">
                     <div id="turn-indicator">
-                        <span id="current-player-display">Esperando...</span>
+                        <span id="current-player-display" role="status">Esperando...</span>
                     </div>
                     <div id="next-number" class="next-number-badge">
                         <span class="next-label">Siguiente:</span>
@@ -192,14 +195,16 @@
                 para pasarle el código o el link.
             </div>
             <div class="canvas-container">
-                <canvas id="game-canvas"></canvas>
+                <canvas id="game-canvas" role="img"
+                    aria-label="Tablero de juego. Se juega arrastrando con el puntero."></canvas>
             </div>
 
             <!-- First-game tutorial overlay -->
-            <div id="tutorial-overlay" class="screen hidden"
+            <div id="tutorial-overlay" class="screen hidden" role="dialog" aria-modal="true"
+                aria-labelledby="tutorial-title"
                 style="z-index: 50; position: fixed; top: 0; left: 0; width: 100%; height: 100%;">
                 <div class="card" style="max-width: 500px; width: 95%;">
-                    <h2>¿Cómo se juega?</h2>
+                    <h2 id="tutorial-title" tabindex="-1" data-autofocus>¿Cómo se juega?</h2>
                     <div style="text-align: left; line-height: 1.6;">
                         <p>1️⃣ <strong>Presioná sobre el último número conectado y arrastrá</strong> hasta el
                             que indica "Siguiente".</p>
@@ -217,9 +222,10 @@
         </div>
 
         <!-- Game Over Screen -->
-        <div id="game-over-screen" class="screen hidden">
+        <div id="game-over-screen" class="screen hidden" role="dialog" aria-modal="true"
+            aria-labelledby="game-over-message">
             <div class="modal-content">
-                <h2 id="game-over-message">Juego Terminado</h2>
+                <h2 id="game-over-message" tabindex="-1" data-autofocus>Juego Terminado</h2>
 <button type="button" id="rematch-btn" class="primary-btn" style="margin-top: 10px; background-color: var(--accent-color);">🔄 Pedir
                     Revancha</button>
 <button type="button" id="restart-btn" class="secondary-btn" style="margin-top: 10px;">Volver al Lobby</button>

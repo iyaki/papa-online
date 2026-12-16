@@ -37,7 +37,7 @@ Requirements R1–R6, preserved verbatim in meaning from the original change:
 - **R1** — `generateNumbers(count, width, height)` produces exactly `count` points with sequential `value` 1..count, each with `x`/`y` coordinates inside a padded play area of `padding = 40` px on every side: candidates are drawn as `padding + Math.random() * (size - 2*padding)`, so x ∈ `[40, width-40]` and y ∈ `[40, height-40]`.
 - **R2** — Placement retries to avoid overlaps: for each point, a candidate is re-rolled while `checkOverlap(pos, numbers)` is true, up to a maximum of 100 attempts per point; after 100 attempts the last candidate is accepted as-is.
 - **R3** — `checkOverlap(pos, numbers)` reports an overlap when the Euclidean distance between the candidate and any already-placed number is **strictly less than** `minDist = 40` units (`sqrt(dx²+dy²) < 40`). A point at exactly 40 units is NOT an overlap.
-- **R4** — The client, in `client/collision.js`, exports `doLinesIntersect(p1, p2, p3, p4)` — classic orientation-based segment intersection: two segments intersect if orientations differ on both pairs (`o1 !== o2 && o3 !== o4`), special cases are handled for collinear touch (`orientation 0` plus `onSegment` bounding-box check), and segments that only share an endpoint (points equal within 0.1 tolerance via `arePointsEqual`) are NOT a collision.
+- **R4** — The client, in `client/collision.js`, exports `doLinesIntersect(p1, p2, p3, p4)` — classic orientation-based segment intersection: two segments cross when all four orientations are non-zero and differ on both pairs (`o1 !== o2 && o3 !== o4`; a zero orientation means "within the 0.001 tolerance of the line", never "one side"), touches and overlaps are handled as collinear special cases (`orientation 0` plus `onSegment` bounding-box check), and segments that only share an endpoint (points equal within 0.1 tolerance via `arePointsEqual`) are NOT a collision. Disjoint near-collinear segments are therefore never a collision, whatever the coordinate noise.
 - **R5** — The client exports `doPolylineIntersection(path1, path2, safeZone)` — it checks every segment pair of the two polylines with `doLinesIntersect`; an optional `safeZone = { x, y, radius }` ignores intersections whose point (computed by `getIntersectionPoint`, line-line algebra; parallel/collinear fallback returns `p1`) lies within `radius` of the safe-zone center.
 - **R6** — When a collision is detected during a move, the client declares the player who drew the crossing line the loser and emits a `game_over` event including the reason and `lastLine` (the crossing segment).
 
@@ -138,17 +138,18 @@ Failure path: a cramped board can exhaust the 100 attempts; the point is then pl
 
 ### Draw-move collision check and loss
 
-1. Player presses the mouse near the current target number; a new `currentLine` starts.
-2. On each `mousemove`, if the pointer moved > 5 px from the last path point, the point is appended.
-3. `checkCollisions(currentLine)` runs (`client/game.js:196-218`):
+1. Player presses the pointer (mouse, touch or pen) near the current target number; a new `currentLine` starts and the canvas captures the pointer.
+2. On each `pointermove`, if the pointer moved > 5 px from the last path point, the point is appended.
+3. `checkCollisions(currentLine)` runs and returns `null` (clean), `{ type: 'line' }` or `{ type: 'number', value }`:
    - Build `safeZone = {x, y, radius: 15}` from the start number (null if not found).
    - Sweep the path against every `room.lines` entry via `doPolylineIntersection(path, existingPath, safeZone)`.
    - Sweep the path against itself (`doPolylineIntersection` on segment pairs with the same safe zone).
-4. Happy path — no intersection: on `mouseup` snapped to the next number, the client emits `submit_move` and turn state advances (see `specs/turn-based-gameplay.md`).
-5. Failure path — intersection found (`client/game.js:155-177`): the client emits
-   `game_over` with `{ roomCode, reason: "Cruzó una línea", lastLine: currentLine }`
+4. Happy path — no intersection: on `pointerup` snapped to the next number, the client emits `submit_move` and turn state advances (see `specs/turn-based-gameplay.md`).
+5. Failure path — a collision is found: the client emits
+   `game_over` with `{ roomCode, reason, lastLine: currentLine }` where `reason` is
+   `"Cruzaste una línea."` or `"Tocaste el número N, que no era el siguiente."`
    (note: `lastLine` carries the **whole** drawn path, not just the crossing segment), shows
-   "¡Cruzaste una línea! Perdiste." locally, and the server broadcasts `game_over`
+   "¡Perdiste! " + reason locally, and the server broadcasts `game_over`
    `{reason, loser}` to the room so the opponent sees the win.
 
 ## APIs

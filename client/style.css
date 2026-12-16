@@ -114,13 +114,29 @@ input {
     border: none;
     border-bottom: 2px solid var(--text-color);
     color: var(--text-color);
-    outline: none;
     transition: border-color 0.3s;
     width: 100%;
 }
 
 input:focus {
     border-bottom-color: var(--accent-color);
+}
+
+/* One visible focus indicator for everything reachable by keyboard. Elements
+   focused only by script (dialog headings, tabindex="-1") are not controls. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+[data-autofocus]:focus {
+    outline: none;
 }
 
 .btn-group {
@@ -261,12 +277,21 @@ button:active {
     border: 2px solid var(--text-color);
     border-radius: 15px 5px 15px 5px / 5px 15px 5px 15px;
     color: var(--text-color);
-    outline: none;
     cursor: pointer;
 }
 
 .create-room-group button {
     flex: 1;
+}
+
+#lobby-error {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border: 2px dashed var(--accent-color);
+    border-radius: 10px;
+    font-weight: bold;
+    text-align: left;
 }
 
 .join-room-group {
@@ -385,9 +410,29 @@ button:active {
 }
 
 .room-header-center {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+/* Result of the copy-link fallback. Always in the page (so screen readers
+   announce changes) but out of the flow, so the header never shifts. */
+.share-feedback {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 10;
+    white-space: nowrap;
+    font-size: 0.95rem;
+}
+
+.share-feedback:not(:empty) {
+    margin-top: 4px;
+    padding: 4px 10px;
+    border: 2px dashed var(--text-color);
+    border-radius: 5px;
+    background: #fff;
 }
 
 .room-badge {
@@ -431,6 +476,9 @@ button:active {
        would otherwise break the 600x800 ratio */
     width: var(--board-max-width);
     aspect-ratio: 600 / 800;
+    /* A flex item with overflow:hidden may shrink below its content; on a short
+       viewport that squashed the board. The screen scrolls instead. */
+    flex-shrink: 0;
     /* Portrait aspect ratio */
     max-height: 75vh;
     /* Don't take full height */

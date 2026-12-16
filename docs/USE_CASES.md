@@ -40,7 +40,9 @@ On-screen labels are quoted verbatim in Spanish, as the UI is Spanish.
      message "¡Únete a mi partida! Código: XXXXXX" and the link
      `https://<host>/?room=XXXXXX`.
    - Without the Web Share API (desktop): the link is copied to the clipboard
-     and the icon shows "¡Copiado!" for 2 seconds.
+     and "¡Copiado!" appears next to the icon for 2 seconds (the icon itself
+     does not change). If the browser refuses the copy, "No se pudo copiar el
+     link" appears instead.
 
 ## UC-03: Join a room
 
@@ -64,8 +66,11 @@ On-screen labels are quoted verbatim in Spanish, as the UI is Spanish.
 
 ### Visible errors
 
-- Room already has 2 players: alert "⛔ La sala está llena. Ya hay 2 jugadores."
-- Non-existent code: room-not-found error alert.
+- Room already has 2 players: "⛔ La sala está llena. Ya hay 2 jugadores."
+- Non-existent code: "🔍 No se encontró la sala. Verifica el código."
+- Either message appears under the "Código" field, which keeps what you typed
+  and takes focus; you stay on the lobby. The message clears when you edit
+  the code.
 
 ## UC-04: Play a turn
 

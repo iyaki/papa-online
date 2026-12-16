@@ -4,8 +4,8 @@
  * Creates a browser context pre-flagged as having seen the tutorial,
  * so gameplay specs never hit the #tutorial-overlay.
  */
-async function createPlayerContext(browser) {
-    const context = await browser.newContext();
+async function createPlayerContext(browser, options = {}) {
+    const context = await browser.newContext(options);
     await context.addInitScript(() => localStorage.setItem('has_seen_tutorial', 'true'));
     return context;
 }
@@ -57,9 +57,9 @@ async function makeMove(page, fromValue, toValue) {
  * Creates a room with P1 and joins with P2.
  * Returns { roomCode, page1, page2, context1, context2 }
  */
-async function setupGame(browser) {
-    const context1 = await createPlayerContext(browser);
-    const context2 = await createPlayerContext(browser);
+async function setupGame(browser, { context1Options = {}, context2Options = {} } = {}) {
+    const context1 = await createPlayerContext(browser, context1Options);
+    const context2 = await createPlayerContext(browser, context2Options);
     const page1 = await context1.newPage();
     const page2 = await context2.newPage();
 
@@ -85,4 +85,22 @@ async function setupGame(browser) {
     return { roomCode, page1, page2, context1, context2 };
 }
 
-module.exports = { makeMove, setupGame, createPlayerContext };
+/**
+ * Replaces the client's board with a known layout so drag geometry is
+ * deterministic (the server's random layout can graze a third number).
+ * Client-side only: the server's copy is untouched.
+ */
+async function installBoard(page, numbers, lines = []) {
+    await page.waitForFunction(() => window.game?.numbers?.length > 0);
+    await page.evaluate(
+        ({ numbers, lines }) => {
+            window.game.numbers = numbers;
+            window.game.lines = lines;
+            window.game.currentNumber = 1;
+            window.game.draw();
+        },
+        { numbers, lines },
+    );
+}
+
+module.exports = { makeMove, setupGame, createPlayerContext, installBoard };

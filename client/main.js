@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { makeModal } from './modal-focus.js';
 
 console.log('Juego de la Papa Online - Initializing...');
 
@@ -64,8 +65,41 @@ const usernameInput = document.getElementById('username-input');
 const roomCodeInput = document.getElementById('room-code-input');
 const roomCodeDisplay = document.getElementById('room-code-display');
 const shareBtn = document.getElementById('share-btn');
+const shareFeedback = document.getElementById('share-feedback');
+const lobbyError = document.getElementById('lobby-error');
 
-// ... (existing code)
+// The two overlays behave as modal dialogs (focus, inert background, Escape).
+makeModal(document.getElementById('tutorial-overlay'), {
+    onEscape: () => document.getElementById('tutorial-dismiss-btn').click(),
+});
+makeModal(document.getElementById('game-over-screen'));
+
+// Join errors show next to the code field instead of in a system alert.
+function showLobbyError(message) {
+    lobbyError.textContent = message;
+    lobbyError.classList.remove('hidden');
+    roomCodeInput.setAttribute('aria-invalid', 'true');
+    roomCodeInput.focus();
+}
+
+function clearLobbyError() {
+    lobbyError.textContent = '';
+    lobbyError.classList.add('hidden');
+    roomCodeInput.removeAttribute('aria-invalid');
+}
+
+roomCodeInput.addEventListener('input', clearLobbyError);
+
+// Result of the copy-link fallback, announced by the live region next to the
+// share button; the button itself is never modified.
+let shareFeedbackTimer;
+function showShareFeedback(message) {
+    shareFeedback.textContent = message;
+    clearTimeout(shareFeedbackTimer);
+    shareFeedbackTimer = setTimeout(() => {
+        shareFeedback.textContent = '';
+    }, 2000);
+}
 
 // Share Button Logic
 shareBtn.addEventListener('click', async () => {
@@ -85,17 +119,14 @@ shareBtn.addEventListener('click', async () => {
             console.log('Error sharing:', err);
         }
     } else {
-        // Fallback to clipboard
-        navigator.clipboard
-            .writeText(shareData.url)
-            .then(() => {
-                const originalText = shareBtn.innerText;
-                shareBtn.innerText = '¡Copiado!';
-                setTimeout(() => (shareBtn.innerText = originalText), 2000);
-            })
-            .catch((err) => {
-                console.error('Error copying link:', err);
-            });
+        // Fallback to clipboard (the API is missing outside secure contexts)
+        try {
+            await navigator.clipboard.writeText(shareData.url);
+            showShareFeedback('¡Copiado!');
+        } catch (err) {
+            console.error('Error copying link:', err);
+            showShareFeedback('No se pudo copiar el link');
+        }
     }
 });
 
@@ -314,6 +345,8 @@ socket.on('room_created', ({ roomCode }) => {
 
 socket.on('room_joined', ({ roomCode }) => {
     console.log('Joined room:', roomCode);
+    clearLobbyError();
+    roomCodeInput.value = '';
     enterGame(roomCode);
 });
 
@@ -471,6 +504,11 @@ socket.on('game_over', ({ reason, loser, winner }) => {
 
 socket.on('error', (err) => {
     const msg = err.message || err || 'Ocurrió un error desconocido.';
+    // Every server error today answers a join attempt made from the lobby.
+    if (!lobbyScreen.classList.contains('hidden')) {
+        showLobbyError(msg);
+        return;
+    }
     alert(msg);
 });
 
@@ -679,11 +717,9 @@ joinRoomBtn.addEventListener('click', () => {
         return;
     }
     localStorage.setItem('username', username);
+    clearLobbyError();
+    // The game screen opens on `room_joined`; a refusal arrives as `error`.
     socket.emit('join_room', { username, roomCode });
-    enterGame(roomCode); // Optimistic entry, server will error if failed
-
-    // Clear input
-    roomCodeInput.value = '';
 });
 
 const backToMenuBtn = document.getElementById('back-to-menu-btn');
